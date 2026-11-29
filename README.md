@@ -5,7 +5,8 @@
 Shembot is a private, on-device crowd counter with live person detection and
 entry/exit analytics.
 
-**Live site:** <https://kristel1016.github.io/Shembot-v.2/>
+**Live site:** <https://kristel1016.github.io/Shembot-v.2/>  
+**Repository:** <https://github.com/kristel1016/Shembot-v.2>
 
 SHEMBOT is a mobile-first, browser-based people counter. It opens a phone or
 laptop camera, runs person detection locally, draws boxes, stabilizes the
@@ -21,12 +22,12 @@ included.
 
 > **✓ One usable application exposes the complete evaluated pipeline.**
 
-Clone the exact 80% checkpoint and run the editable Gradio interface. The
+Clone the repository (`main`) and run the editable Gradio interface. The
 model is loaded and warmed once; each result shows annotated person boxes,
 confidence, count, processing time, and FPS.
 
 ```powershell
-git clone --branch cp4-80 https://github.com/kristel1016/Shembot-v.2.git
+git clone --branch main https://github.com/kristel1016/Shembot-v.2.git
 cd Shembot-v.2
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -69,7 +70,7 @@ scan with four overlapping crops, geometry filtering, duplicate fusion, and
 temporal count stabilization for video.
 
 ```powershell
-git clone --branch cp3-core https://github.com/kristel1016/Shembot-v.2.git
+git clone --branch main https://github.com/kristel1016/Shembot-v.2.git
 cd Shembot-v.2
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -114,11 +115,11 @@ under `outputs/milestone3_final/`.
 
 > **✓ A fresh clone plus the README steps runs the prototype.**
 
-Clone the tagged checkpoint and verify its included files and validation
+Clone the repository (`main`) and verify its included files and validation
 baseline:
 
 ```powershell
-git clone --branch cp2-50 https://github.com/kristel1016/Shembot-v.2.git
+git clone --branch main https://github.com/kristel1016/Shembot-v.2.git
 cd Shembot-v.2
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
