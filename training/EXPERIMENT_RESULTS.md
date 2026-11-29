@@ -18,6 +18,48 @@ inference speed. These are detector-only results; the website's pose verifier,
 duplicate suppression, and temporal confirmation run after detection and are
 not included in this table.
 
+## EfficientDet-Lite1 follow-up
+
+The person-only Lite1 candidate trained for 30 epochs on the same 1,072 CCTV
+images as Lite0. On 145 separate validation images, a threshold of `0.23`
+gave Lite1 the highest recall among thresholds meeting Lite0's `46.55%`
+precision target at `0.26`. Both thresholds were then fixed for the 133-image
+locked test set.
+
+| Detector | Threshold | Precision | Recall | AP50 | Count MAE | Mean CPU inference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bundled Lite0 | 0.26 | 40.89% | 28.69% | 24.49% | 4.20 | 34.2 ms |
+| Lite1, epoch 30 | 0.23 | 44.94% | 37.41% | 35.08% | 2.73 | 60.5 ms |
+
+Lite1 found 92 more annotated people and returned 46 more false-positive
+boxes at these thresholds. Its higher precision means a larger fraction of
+its boxes were correct. A separate detector-only check of 51 negative images
+from `training_data/cctv_hard_negatives_v1/valid` produced false detections on
+7 images with Lite0 (10 boxes) and 11 with Lite1 (20 boxes). Native MediaPipe
+timings cover detection alone. The checkpoint, TFLite export and
+`comparison.json` are in
+`training_data/models/cctv_person_efficientdet_lite1_comparison/`.
+
+A local headless Chrome replay fed the 12 labeled milestone scenes to the
+camera loop for three seconds each. Both models used the same live confidence
+rules, pose verifier and tracker. The offline thresholds in the table apply
+only to the detector benchmark above.
+
+| Live replay result | Lite0 | Lite1 |
+| --- | ---: | ---: |
+| Median browser detector pass | 54.8 ms | 96.5 ms |
+| Median time to first nonzero count on the five scenes both models detected | 726 ms | 848 ms |
+| Scenes with any nonzero count | 6 / 12 | 5 / 12 |
+| Exact counts at three seconds | 1 / 12 | 1 / 12 |
+| Live count MAE at three seconds | 7.83 | 7.75 |
+
+Keep Lite0 as the live default. Lite1 improves the offline detector metrics,
+while this browser replay showed a slower first count and similar live count
+error. The replay used still CCTV images as a camera stream. Phone camera
+timing and live precision on the intended deployment scenes still need to be
+measured before promoting the candidate. The experiment folder contains
+`browser-replay.mjs` and the per-scene `browser-replay.json`.
+
 ## Training experiments
 
 All candidate metrics below use the unchanged 133-image CCTV test split. A

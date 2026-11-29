@@ -1,0 +1,45 @@
+{
+  "dataset": "locked source-grouped test",
+  "methods": [
+    {
+      "method": "baseline_single_scale",
+      "images": 133,
+      "ground_truth_people": 1056,
+      "confidence_threshold": 0.1,
+      "nms_threshold": 0.5,
+      "matching_iou_threshold": 0.5,
+      "true_positives": 76,
+      "false_positives": 51,
+      "false_negatives": 980,
+      "precision": 0.598425,
+      "recall": 0.07197,
+      "f1": 0.128487,
+      "ap50": 0.061868,
+      "map50_95": 0.028292,
+      "count_mae": 7.0,
+      "mean_inference_ms": 155.383,
+      "mean_fps": 6.436,
+      "speed_measurement": "CPU, one warm-up inference excluded"
+    },
+    {
+      "method": "core_multiscale",
+      "images": 133,
+      "ground_truth_people": 1056,
+      "confidence_threshold": 0.1,
+      "nms_threshold": 0.5,
+      "matching_iou_threshold": 0.5,
+      "true_positives": 155,
+      "false_positives": 137,
+      "false_negatives": 901,
+      "precision": 0.530822,
+      "recall": 0.14678,
+      "f1": 0.22997,
+      "ap50": 0.116628,
+      "map50_95": 0.047321,
+      "count_mae": 5.834586,
+      "mean_inference_ms": 783.055,
+      "mean_fps": 1.277,
+      "speed_measurement": "CPU, one warm-up inference excluded"
+    }
+  ]
+}

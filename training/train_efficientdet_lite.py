@@ -1,8 +1,8 @@
-"""Train and export a person-only EfficientDet-Lite0 TFLite detector.
+"""Train and export a person-only EfficientDet-Lite TFLite detector.
 
 This script targets the cleaned Pascal VOC dataset produced by prepare_voc.py.
 It keeps augmented versions grouped during dataset preparation, trains from the
-official TensorFlow Hub EfficientDet-Lite0 feature vector, evaluates on the
+official TensorFlow Hub feature vector, evaluates on the
 held-out test split, and exports a metadata-bearing TFLite model for MediaPipe.
 """
 
@@ -23,9 +23,15 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "1")
 import tensorflow as tf  # noqa: E402
 from tflite_model_maker import object_detector  # noqa: E402
 
+MODEL_SPECS = {
+    "lite0": object_detector.EfficientDetLite0Spec,
+    "lite1": object_detector.EfficientDetLite1Spec,
+}
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--variant", choices=MODEL_SPECS, default="lite0")
     parser.add_argument(
         "--dataset",
         type=Path,
@@ -34,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=TRAINING_ROOT / "models" / "cctv_person_efficientdet_lite0",
+        help="Output directory (defaults to models/cctv_person_efficientdet_<variant>).",
     )
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=4)
@@ -57,7 +63,10 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Load detector weights and skip training (for best-checkpoint export).",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.output is None:
+        args.output = TRAINING_ROOT / "models" / f"cctv_person_efficientdet_{args.variant}"
+    return args
 
 
 def selected_annotations(split_dir: Path, maximum: int | None) -> list[str] | None:
@@ -133,7 +142,7 @@ def main() -> None:
         "valid_images": len(valid_data),
         "test_images": len(test_data) if test_data else 0,
         "class": "person",
-        "base_model": "efficientdet-lite0",
+        "base_model": f"efficientdet-{args.variant}",
         "train_whole_model": args.train_whole_model,
         "learning_rate": args.learning_rate,
         "max_instances_per_image": args.max_instances_per_image,
@@ -154,7 +163,7 @@ def main() -> None:
     if args.learning_rate is not None:
         hparams["learning_rate"] = args.learning_rate
         hparams["lr_warmup_init"] = args.learning_rate / 10.0
-    spec = object_detector.EfficientDetLite0Spec(
+    spec = MODEL_SPECS[args.variant](
         hparams=hparams,
         model_dir=str(checkpoint_root),
         epochs=args.epochs,

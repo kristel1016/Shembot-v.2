@@ -1,4 +1,4 @@
-"""Evaluate the exact MediaPipe browser detector on the locked CCTV test set."""
+"""Evaluate browser TFLite models with the native MediaPipe CPU runtime."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from mediapipe.tasks.python import vision
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 WORKSPACE_ROOT = REPO_ROOT.parent
+DATASET_ROOT = WORKSPACE_ROOT / "training_data" / "cctv_indoor_clean_v2"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
@@ -43,15 +44,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--test-dir",
         type=Path,
-        default=WORKSPACE_ROOT
-        / "training_data"
-        / "cctv_indoor_clean_v2"
-        / "test",
+        default=DATASET_ROOT / "test",
+    )
+    parser.add_argument("--compare-model", type=Path, help="Candidate TFLite model.")
+    parser.add_argument("--validation-dir", type=Path, default=DATASET_ROOT / "valid")
+    parser.add_argument(
+        "--validation-only", action="store_true",
+        help="Compare models on validation data without opening the locked test split.",
+    )
+    parser.add_argument(
+        "--reference-threshold", type=float, default=0.26,
+        help="Baseline confidence threshold used to set the validation precision target.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=REPO_ROOT / "evidence" / "browser_model_test_metrics.json",
     )
     parser.add_argument(
         "--thresholds",
@@ -60,7 +67,18 @@ def parse_args() -> argparse.Namespace:
         default=[0.18, 0.22, 0.26, 0.30, 0.38, 0.50],
         help="Confidence thresholds to compare on the locked test set.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.validation_only and not args.compare_model:
+        parser.error("--validation-only requires --compare-model")
+    if not 0.0 < args.reference_threshold <= 1.0:
+        parser.error("--reference-threshold must be in (0, 1]")
+    if args.output is None:
+        filename = (
+            "browser_model_comparison.json" if args.compare_model
+            else "browser_model_test_metrics.json"
+        )
+        args.output = REPO_ROOT / "evidence" / filename
+    return args
 
 
 def parse_annotation(path: Path) -> list[tuple[float, float, float, float]]:
@@ -157,17 +175,19 @@ def average_precision(
     )
 
 
-def main() -> None:
-    args = parse_args()
-    model_path = args.model.resolve()
-    test_dir = args.test_dir.resolve()
-    output_path = args.output.resolve()
+def evaluate(
+    model_path: Path, dataset_dir: Path, thresholds: list[float], split: str
+) -> dict:
+    model_path = model_path.resolve()
+    dataset_dir = dataset_dir.resolve()
     if not model_path.is_file():
         raise FileNotFoundError(f"Browser model not found: {model_path}")
 
     images = sorted(
-        path for path in test_dir.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
+        path for path in dataset_dir.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
     )
+    if not images:
+        raise ValueError(f"No labeled images found in {dataset_dir}")
     options = vision.ObjectDetectorOptions(
         base_options=python.BaseOptions(model_asset_path=str(model_path)),
         running_mode=vision.RunningMode.IMAGE,
@@ -212,7 +232,7 @@ def main() -> None:
             detections_by_image.append(detections)
 
     threshold_results = []
-    for threshold in sorted(set(args.thresholds)):
+    for threshold in sorted(set(thresholds)):
         threshold_tp = threshold_fp = threshold_fn = 0
         count_errors = []
         for detections, ground_truth in zip(
@@ -244,11 +264,11 @@ def main() -> None:
         for threshold in np.arange(0.50, 0.96, 0.05)
     ]
     mean_ms = statistics.fmean(inference_times)
-    result = {
+    return {
         "model": str(model_path),
         "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
-        "dataset": str(test_dir),
-        "split": "locked test",
+        "dataset": str(dataset_dir),
+        "split": split,
         "images": len(images),
         "ground_truth_people": sum(len(items) for items in ground_truth_by_image),
         "matching_iou_threshold": 0.50,
@@ -259,9 +279,58 @@ def main() -> None:
         "ap50": ap_values[0],
         "map50_95": statistics.fmean(ap_values),
         "mean_inference_ms": mean_ms,
+        "p95_inference_ms": float(np.percentile(inference_times, 95)),
         "mean_fps": 1000 / mean_ms,
-        "scope": "detector only; browser pose and temporal filtering excluded",
+        "scope": "native MediaPipe CPU detector only; live browser steps excluded",
     }
+
+
+def compare_models(args: argparse.Namespace) -> dict:
+    if not args.validation_only and args.validation_dir.resolve() == args.test_dir.resolve():
+        raise ValueError("Validation and test directories must be separate")
+    baseline = evaluate(args.model, args.validation_dir, [args.reference_threshold], "validation")
+    reference = baseline["threshold_results"][0]
+    if not reference["true_positives"]:
+        raise ValueError("The baseline needs a true positive to establish a precision target")
+
+    candidate_thresholds = [step / 100 for step in range(1, 101)]
+    candidate_thresholds.append(args.reference_threshold)
+    candidate = evaluate(args.compare_model, args.validation_dir, candidate_thresholds, "validation")
+    selected = max(
+        (row for row in candidate["threshold_results"] if row["precision"] >= reference["precision"]),
+        key=lambda row: (row["recall"], row["precision"]),
+        default=None,
+    )
+    result = {
+        "baseline_validation": baseline,
+        "candidate_validation": candidate,
+        "baseline_threshold": args.reference_threshold,
+        "validation_precision_target": reference["precision"],
+        "candidate_threshold": selected["confidence_threshold"] if selected else None,
+        "candidate_validation_operating_point": selected,
+    }
+    if selected is None:
+        result["status"] = "candidate did not reach the validation precision target"
+        return result
+    if args.validation_only:
+        return result
+
+    result["baseline_test"] = evaluate(
+        args.model, args.test_dir, [args.reference_threshold], "locked test"
+    )
+    result["candidate_test"] = evaluate(
+        args.compare_model, args.test_dir, [selected["confidence_threshold"]], "locked test"
+    )
+    return result
+
+
+def main() -> None:
+    args = parse_args()
+    result = (
+        compare_models(args) if args.compare_model
+        else evaluate(args.model, args.test_dir, args.thresholds, "locked test")
+    )
+    output_path = args.output.resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

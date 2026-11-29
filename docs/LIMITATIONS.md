@@ -18,7 +18,7 @@
 | Small or distant people | 56 | 0.4904 | 0.1771 | 0.2602 | 3.4286 |
 | Standard indoor view | 17 | 0.3077 | 0.1481 | 0.2000 | 1.0588 |
 
-The condition table is generated from the frozen test set. Dense crowd/occlusion contributes the largest absolute errors. Low light suppresses scores and detail. Small/distant people may be below the input resolution. Printed people, mirrors, dolls, bedding, furniture, and isolated body regions are important negative examples for the next training round.
+The condition table is generated from the frozen test set. Dense crowd/occlusion contributes the largest absolute errors. Low light suppresses scores and detail. Small/distant people may be below the input resolution. Printed people, mirrors, dolls, bedding, furniture, and isolated body regions are important negative examples for the next training round. The live app now keeps pose as optional evidence and can confirm detector-only candidates through repeated observations, but that runtime change requires a new phone-domain evaluation before any accuracy improvement is claimed.
 
 ## Example evidence
 

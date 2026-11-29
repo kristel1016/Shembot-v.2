@@ -75,6 +75,29 @@ py -3.9 -m venv ..\training_data\.venv-browser-eval
 This reports detector-only metrics. The browser's pose verifier and temporal
 tracking run after the detector and are not included in this offline score.
 
+## EfficientDet-Lite1 comparison
+
+Train the candidate on the same source-grouped dataset as the bundled Lite0.
+The first run downloads Google's pretrained Lite1 feature vector.
+
+```powershell
+$candidate = "..\training_data\models\cctv_person_efficientdet_lite1_comparison"
+..\training_data\.venv-model-maker\Scripts\python.exe `
+  training\train_efficientdet_lite.py --variant lite1 `
+  --dataset ..\training_data\cctv_indoor_clean_v2 --output $candidate `
+  --epochs 30 --batch-size 4 --skip-eval
+..\training_data\.venv-browser-eval\Scripts\python.exe `
+  training\evaluate_browser_tflite.py --compare-model "$candidate\export\person_detector.tflite" `
+  --output "$candidate\comparison.json"
+```
+
+The comparison finds the candidate threshold with the best validation recall
+among thresholds that reach the baseline's validation precision at `0.26`.
+It then evaluates both fixed thresholds on the locked test split. Use
+`--validation-dir` and `--test-dir` for separate labeled deployment-camera sets.
+Measure the time from first visibility to count update in the live app on the
+target device before replacing the bundled model.
+
 ## Classroom dataset experiment
 
 The downloaded classroom dataset is prepared with:
